@@ -585,8 +585,14 @@ input,select,textarea{border-radius:12px;border-color:var(--line)}
     <!-- VÉHICULES DE PRÊT -->
     <div data-v="pret" class="hide">
       <button class="btn v full" id="lNew" style="margin-bottom:12px">🚗 Nouveau prêt de véhicule</button>
+      <button class="btn c full" id="lRegles" style="margin-bottom:12px">📜 Qui paie quoi ? Lois et contrat de prêt</button>
       <div class="seg" id="lSeg"></div>
       <div id="lList"></div>
+    </div>
+    <div data-v="pretR" class="hide">
+      <button class="btn c s" id="lRBack" style="margin-bottom:10px">‹ Véhicules de prêt</button>
+      <div id="lRBody"></div>
+      <button class="btn v full" id="lRContrat" style="margin-top:4px">📄 Contrat de prêt vierge (PDF)</button>
     </div>
     <div data-v="pretE" class="hide">
       <button class="btn c s" id="lBack" style="margin-bottom:10px">‹ Véhicules de prêt</button>
@@ -598,6 +604,11 @@ input,select,textarea{border-radius:12px;border-color:var(--line)}
         <div class="row"><div><label>Nom</label><input data-pk="client"></div><div><label>Téléphone</label><input data-pk="tel" type="tel" inputmode="tel"></div></div>
         <label>Dossier lié (n° ou plaque du véhicule du client)</label><input data-pk="dossier" placeholder="Ex. 52 ou AB-123-CD">
         <label class="check"><input type="checkbox" data-pk="permis"> Permis de conduire vérifié</label>
+      </div>
+      <div class="card"><h2>Contrat de prêt</h2>
+        <div class="row"><div><label>Retour prévu le</label><input type="date" data-pk="ret_prevu"></div><div><label>Franchise en cas de dégâts (€)</label><input data-pk="franchise" inputmode="numeric" placeholder="Ex. 500"></div></div>
+        <button class="btn v full" id="lContrat" style="margin-top:10px">📄 Contrat de prêt à signer (PDF)</button>
+        <div class="hint">Le contrat reprend le véhicule, le client, le kilométrage et le carburant au départ. Faites-le signer avant de donner les clés.</div>
       </div>
       <div class="card"><h2>Départ</h2>
         <div class="row"><div><label>Date et heure</label><input type="datetime-local" data-pk="dep_at"></div><div><label>Kilométrage</label><input data-pk="dep_km" inputmode="numeric"></div></div>
@@ -2532,7 +2543,7 @@ $("#bEnvoye").onclick=async()=>{const m=manque();if(m.length&&!confirm("Il manqu
    NAVIGATION, MENU LATÉRAL, TABLEAU DE BORD, FACTURES, ENCAISSEMENTS
    ==================================================================== */
 let VIEW="dash",PER="annee",FSEG="tous";
-const TITLES={devis:["Devis","Tous les devis"],pret:["Véhicules de prêt","Départ / retour"],pretE:["Prêt de véhicule","Départ et retour"],dash:["Expert Auto 63","Tableau de bord"],home:["Dossiers","Tous les dossiers"],fact:["Factures","Facturation"],enc:["Encaissements","Suivi des paiements"],rel:["Relances","Assurances relancées tous les 4 jours"],assur:["Assurances","Contacts"],soc:["Ma société","Infos et compte"]};
+const TITLES={devis:["Devis","Tous les devis"],pret:["Véhicules de prêt","Départ / retour"],pretE:["Prêt de véhicule","Départ et retour"],pretR:["Véhicules de prêt","Qui paie quoi"],dash:["Expert Auto 63","Tableau de bord"],home:["Dossiers","Tous les dossiers"],fact:["Factures","Facturation"],enc:["Encaissements","Suivi des paiements"],rel:["Relances","Assurances relancées tous les 4 jours"],assur:["Assurances","Contacts"],soc:["Ma société","Infos et compte"]};
 function openDrawer(){$("#drawer").classList.add("open");}
 function closeDrawer(){$("#drawer").classList.remove("open");}
 $("#bMenu").onclick=openDrawer;$("#bMenu2").onclick=openDrawer;$("#dBack").onclick=closeDrawer;
@@ -2551,7 +2562,7 @@ function renderView(){
   $("#cPret").textContent=PRETS.filter(p=>p.statut!=="rendu").length||"";
   $("#cDv").textContent=ALL.filter(d=>d.statut==="devis").length||"";
   $("#cRel").textContent=ALL.filter(d=>d.statut==="envoye"&&resteOf(d)>=0.01).length||"";
-  ({devis:renderDevis,pret:renderPrets,pretE:()=>{},dash:renderDash,home:renderList,fact:renderFact,enc:renderEnc,rel:renderRelances,assur:renderAssur,soc:()=>{}})[VIEW]();
+  ({devis:renderDevis,pret:renderPrets,pretE:()=>{},pretR:renderRegles,dash:renderDash,home:renderList,fact:renderFact,enc:renderEnc,rel:renderRelances,assur:renderAssur,soc:()=>{}})[VIEW]();
 }
 const MOIS=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
 const MOISL=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
@@ -2779,6 +2790,87 @@ $("#lRendu").onclick=async()=>{if(LCUR.statut==="rendu"){LCUR.statut="pret";lLog
 $("#lBack").onclick=async()=>{if(LCUR&&!LPH.length&&!LCUR.P.immat&&!LCUR.P.client){LCUR=null;go("pret");return;}await lSave();LCUR=null;go("pret");};
 $("#lDel").onclick=async()=>{if(!confirm("Supprimer définitivement ce prêt et ses photos ?"))return;try{await DB.del(LCUR.id);}catch(e){}LCUR=null;go("pret");toast("Prêt supprimé");};
 $("#lNew").onclick=newPret;
+
+/* --- Véhicules de prêt : qui paie quoi, lois, contrat --- */
+const LOI=[
+ ["Art. 1875 C. civ.","Le prêt à usage est un contrat par lequel l'une des parties livre une chose à l'autre pour s'en servir, à la charge pour l'emprunteur de la rendre après s'en être servi."],
+ ["Art. 1876 C. civ.","Ce prêt est essentiellement gratuit. (Si le client paie quelque chose pour le véhicule, ce n'est plus un prêt mais une location : voir plus bas.)"],
+ ["Art. 1880 C. civ.","L'emprunteur doit veiller raisonnablement à la garde et à la conservation de la chose prêtée. Il ne peut s'en servir qu'à l'usage déterminé par sa nature ou par la convention ; le tout à peine de dommages-intérêts, s'il y a lieu."],
+ ["Art. 1881 C. civ.","Si l'emprunteur emploie la chose à un autre usage, ou pour un temps plus long qu'il ne le devait, il sera tenu de la perte arrivée, même par cas fortuit."],
+ ["Art. 1882 C. civ.","Si la chose prêtée périt par cas fortuit dont l'emprunteur aurait pu la garantir en employant la sienne propre, ou si, ne pouvant conserver que l'une des deux, il a préféré la sienne, il est tenu de la perte de l'autre."],
+ ["Art. 1884 C. civ.","Si la chose se détériore par le seul effet de l'usage pour lequel elle a été empruntée, et sans aucune faute de la part de l'emprunteur, il n'est pas tenu de la détérioration."],
+ ["Art. 1886 C. civ.","Si, pour user de la chose, l'emprunteur a fait quelque dépense, il ne peut pas la répéter (carburant, péage, parking : à sa charge)."],
+ ["Art. 1887 C. civ.","Si plusieurs ont conjointement emprunté la même chose, ils en sont solidairement responsables envers le prêteur."],
+ ["Art. 1890 C. civ.","Si, pendant la durée du prêt, l'emprunteur a été obligé, pour la conservation de la chose, à quelque dépense extraordinaire, nécessaire, et tellement urgente qu'il n'ait pas pu en prévenir le prêteur, celui-ci sera tenu de la lui rembourser."],
+ ["Art. 1891 C. civ.","Lorsque la chose prêtée a des défauts tels qu'elle puisse causer du préjudice à celui qui s'en sert, le prêteur est responsable, s'il connaissait les défauts et n'en a pas averti l'emprunteur."],
+ ["Art. L121-6 C. route","Quand une infraction est constatée avec un véhicule appartenant à une société, son représentant légal doit, dans les 45 jours, désigner la personne qui conduisait (sinon amende pour non-désignation). C'est donc le client qui reçoit l'amende et perd les points."],
+ ["Art. L211-1 C. assur.","Tout véhicule qui circule doit être assuré en responsabilité civile. C'est le garage, propriétaire, qui doit assurer le véhicule de prêt (vérifier que le contrat couvre bien les véhicules prêtés aux clients)."],
+ ["Location payante : art. 1728, 1730, 1731, 1732 C. civ.","Si le véhicule est loué (même un petit prix), le locataire doit en user raisonnablement, le rendre tel qu'il l'a reçu selon l'état des lieux ; sans état des lieux il est présumé l'avoir reçu en bon état, et il répond des dégradations survenues pendant la location, à moins qu'il ne prouve qu'elles ont eu lieu sans sa faute."]
+];
+const QUI=[
+ ["Crevaison / pneu éclaté","Clou, objet sur la route, pneu usé : <b>garage</b> (usure normale, art. 1884).","Choc contre un trottoir, nid-de-poule pris à fond, roulé à plat, jante abîmée : <b>client</b> (faute, art. 1880)."],
+ ["Rayures, chocs, bosses","Déjà notés ou visibles sur les photos du départ : <b>garage</b>.","Nouveaux au retour (absents des photos du départ) : <b>client</b>, dans la limite de la franchise prévue au contrat."],
+ ["Accident","Le client n'est pas responsable : l'assurance du tiers paie. Le garage déclare le sinistre à son assureur.","Le client est responsable (même en partie) : <b>client</b> pour la franchise prévue au contrat. Il doit remplir un constat amiable et le remettre au garage tout de suite."],
+ ["Amendes, radars, PV, fourrière","—","<b>Client</b> : le garage le désigne comme conducteur (art. L121-6 C. route). Fourrière et frais de stationnement aussi."],
+ ["Carburant, péage, parking, lavage","—","<b>Client</b> (art. 1886). Rendre le plein au même niveau qu'au départ, sinon refacturation."],
+ ["Panne mécanique, entretien, voyant","<b>Garage</b> : vidange, freins, batterie, pannes d'usure (art. 1884 et 1890).","<b>Client</b> si la panne vient de sa faute : mauvais carburant, voyant ignoré, surchauffe en continuant de rouler."],
+ ["Vol, perte des clés","Vol avec effraction, véhicule fermé : assurance du garage (plainte obligatoire).","Clés laissées dans le véhicule, véhicule ouvert, clés perdues : <b>client</b>."],
+ ["Intérieur","Usure normale des sièges et tapis : <b>garage</b>.","Brûlure, tache, odeur de tabac, poils d'animaux, dégâts : <b>client</b> (nettoyage ou remise en état)."],
+ ["Retard ou mauvais usage","—","Retour en retard, prêt à une autre personne, sortie de France, remorquage, transport payant : <b>client</b>, qui répond alors même des dégâts dus au hasard (art. 1881)."],
+ ["Défaut connu du véhicule","<b>Garage</b> s'il connaissait le défaut (freins, pneu, voyant) et ne l'a pas dit au client (art. 1891).","—"]
+];
+function renderRegles(){
+  $("#lRBody").innerHTML=`<div class="card"><h2>Le principe</h2><p style="margin:0;line-height:1.5">Un véhicule de courtoisie <b>gratuit</b> est un <b>prêt à usage</b> (art. 1875 à 1891 du Code civil). Le client doit en prendre soin et le rendre dans l'état où il l'a reçu. Il ne paie pas l'<b>usure normale</b>, mais il paie les dégâts causés par <b>sa faute</b>. En cas de litige, les juges demandent en général à l'emprunteur de prouver qu'il n'a pas commis de faute : d'où l'importance des <b>photos au départ</b> et du <b>contrat signé</b>.</p></div>
+  <div class="card"><h2>Qui paie quoi</h2>${QUI.map(([t,g,c])=>`<div style="border-top:1px solid #e5e5e5;padding:10px 0"><b style="font-size:15px">${t}</b>
+     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;font-size:13px;line-height:1.4">
+       <div style="background:#eefbe9;border-radius:10px;padding:8px"><div style="font-weight:800;color:#1d7a12;margin-bottom:3px">À ma charge</div>${g}</div>
+       <div style="background:#fff1d3;border-radius:10px;padding:8px"><div style="font-weight:800;color:#8a5a00;margin-bottom:3px">À la charge du client</div>${c}</div>
+     </div></div>`).join("")}</div>
+  <div class="card"><h2>Les articles de loi</h2>${LOI.map(([a,t])=>`<details style="border-top:1px solid #e5e5e5;padding:8px 0"><summary style="font-weight:700">${a}</summary><div style="font-size:13.5px;line-height:1.5;margin-top:6px">${t}</div></details>`).join("")}
+   <div class="hint">Informations générales, à jour du Code civil, du Code de la route et du Code des assurances. Ce n'est pas un conseil d'avocat : en cas de litige, voir votre assurance protection juridique.</div></div>
+  <div class="card"><h2>Les bons réflexes</h2><div style="font-size:13.5px;line-height:1.6">✅ Vérifier et cocher le <b>permis</b> du client.<br>✅ <b>Filmer le tour du véhicule</b> au départ (jantes, pneus, intérieur, compteur, carburant).<br>✅ Faire <b>signer le contrat</b> avec la franchise avant de donner les clés.<br>✅ Au retour, refilmer <b>devant le client</b> et noter tout dégât.<br>✅ Garder la copie de la pièce d'identité et du permis.</div></div>`;}
+const lMont=v=>{const n=num(v);return n?n.toLocaleString("fr-FR")+" €":"________ €";};
+function contratHtml(P,vierge){P=P||{};const v=x=>vierge||!x?"<span style=\"display:inline-block;min-width:38mm;border-bottom:1px dotted #555\">&nbsp;</span>":esc(String(x));
+  const st='style="font-size:8.6pt;line-height:1.42;margin-top:2.2mm;text-align:justify"';
+  const h=t=>`<div style="font-weight:800;font-size:9.6pt;margin-top:3.6mm;color:#111">${t}</div>`;
+  const p1=`<div class="sheet"><div class="page" style="padding:12mm 14mm">
+   <div style="display:flex;justify-content:space-between;align-items:flex-start"><img src="${LOGO}" style="width:42mm"><div style="text-align:right;font-size:8pt;line-height:1.4">${EMET.replace("</b>","</b><br>")}</div></div>
+   <div style="text-align:center;margin-top:6mm"><div style="font-size:15pt;font-weight:800">CONTRAT DE PRÊT D'UN VÉHICULE DE COURTOISIE</div><div style="font-size:9pt;color:#444;margin-top:1mm">Prêt à usage gratuit — articles 1875 et suivants du Code civil</div></div>
+   ${h("1. Les parties")}<div ${st}><b>Le prêteur :</b> EXPERT AUTO 63, SARL, 1 rue Pierre et Marie Curie, 63200 Riom, représentée par son gérant.<br><b>L'emprunteur :</b> ${v(P.client)} — Tél. : ${v(P.tel)}<br>Permis de conduire n° ${v("")} délivré le ${v("")} (copie jointe).</div>
+   ${h("2. Le véhicule prêté")}<div ${st}>Immatriculation : <b>${v(P.immat)}</b> — Marque / modèle : <b>${v(P.modele)}</b><br>Départ le : <b>${v(frDT(P.dep_at))}</b> — Kilométrage : <b>${v(P.dep_km)}</b> km — Carburant : <b>${v(P.dep_carbu)}</b><br>Retour prévu le : <b>${v(P.ret_prevu?fr(P.ret_prevu):"")}</b>${P.dossier&&!vierge?` — Prêté pendant la réparation du dossier n° ${esc(P.dossier)}`:""}.<br>L'état du véhicule au départ est constaté par les photos et vidéos prises par le prêteur en présence de l'emprunteur, qui les accepte comme état des lieux.</div>
+   ${h("3. Gratuité et durée")}<div ${st}>Le prêt est consenti gratuitement, pendant l'immobilisation du véhicule de l'emprunteur. L'emprunteur restitue le véhicule à la date prévue, ou dès que le prêteur le lui demande. En cas de retard ou d'usage non prévu, il répond de la perte du véhicule même par cas fortuit (art. 1881 C. civ.).</div>
+   ${h("4. Utilisation")}<div ${st}>L'emprunteur veille raisonnablement à la garde et à la conservation du véhicule (art. 1880 C. civ.). Il est le seul conducteur, titulaire d'un permis valide. Sont interdits : le prêt ou la sous-location à un tiers, le transport de personnes ou de marchandises à titre onéreux, le remorquage, les compétitions, la conduite sous l'emprise de l'alcool ou de stupéfiants, la sortie du territoire français sans accord écrit, et le fait de fumer ou de transporter des animaux sans protection.</div>
+   ${h("5. Frais à la charge de l'emprunteur")}<div ${st}>Carburant, péages, stationnement et lavage (art. 1886 C. civ.). Le véhicule est rendu avec le même niveau de carburant qu'au départ, à défaut le complément est refacturé.</div>
+   ${h("6. Dégâts, crevaisons et franchise")}<div ${st}>L'usure normale et les dommages survenus sans faute de l'emprunteur restent à la charge du prêteur (art. 1884 C. civ.). Les dégâts constatés au retour et absents de l'état des lieux de départ (rayures, chocs, jantes, pneus, vitrage, intérieur) sont à la charge de l'emprunteur, sauf s'il prouve qu'ils sont survenus sans sa faute. Une crevaison due à un choc, à un trottoir ou au roulage à plat est à sa charge. En cas de sinistre pris en charge par l'assurance du véhicule, l'emprunteur responsable règle la franchise, fixée à <b>${lMont(vierge?"":P.franchise)}</b>.</div>
+  </div></div>`;
+  const p2=`<div class="sheet"><div class="page" style="padding:12mm 14mm">
+   ${h("7. Accident, vol, panne")}<div ${st}>En cas d'accident, l'emprunteur remplit un constat amiable et le remet au prêteur dans les 24 heures. En cas de vol, il dépose plainte immédiatement et prévient le prêteur. Il ne laisse jamais les clés ni les papiers dans le véhicule ; à défaut, le vol est à sa charge. En cas de panne ou de voyant d'alerte, il s'arrête et prévient le prêteur au 06 26 52 33 62 ; les frais engagés en urgence pour la conservation du véhicule lui sont remboursés (art. 1890 C. civ.).</div>
+   ${h("8. Amendes et infractions")}<div ${st}>L'emprunteur est responsable des infractions commises pendant le prêt (excès de vitesse, stationnement, péage, fourrière). Conformément à l'article L121-6 du Code de la route, le prêteur le désignera comme conducteur auprès de l'administration.</div>
+   ${h("9. Assurance")}<div ${st}>Le véhicule est assuré par le prêteur en responsabilité civile (art. L211-1 du Code des assurances). Les objets personnels laissés dans le véhicule ne sont pas couverts.</div>
+   ${h("10. Restitution")}<div ${st}>Le véhicule est rendu au garage, propre, avec ses clés, papiers et accessoires. Un état des lieux de retour (photos, kilométrage, carburant) est fait en présence de l'emprunteur ; à défaut de sa présence, celui du prêteur fait foi.</div>
+   ${h("11. Données personnelles")}<div ${st}>Les informations et photos recueillies servent uniquement à la gestion du prêt et sont conservées le temps nécessaire au règlement d'éventuels litiges.</div>
+   <div style="margin-top:6mm;font-size:8.6pt">Fait à Riom, le ${vierge?v(""):esc(fr(new Date().toISOString().slice(0,10)))}, en deux exemplaires.</div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10mm;margin-top:5mm">
+     <div style="border:1px solid #999;border-radius:2mm;height:38mm;padding:2.5mm;font-size:8.6pt"><b>Le prêteur</b><br>EXPERT AUTO 63<br><span style="color:#666">Signature et cachet</span></div>
+     <div style="border:1px solid #999;border-radius:2mm;height:38mm;padding:2.5mm;font-size:8.6pt"><b>L'emprunteur</b><br>${vierge?"":esc(P.client||"")}<br><span style="color:#666">Mention « Lu et approuvé », signature</span></div>
+   </div>
+   <div style="margin-top:7mm;border:1px solid #ddd;border-radius:2mm;padding:3mm;font-size:8.4pt;line-height:1.45">
+     <b>Retour du véhicule</b><br>Date : ${v(!vierge&&P.ret_at?frDT(P.ret_at):"")} — Kilométrage : ${v(!vierge?P.ret_km:"")} km — Carburant : ${v(!vierge?P.ret_carbu:"")}<br>Dégâts constatés : ${v(!vierge?P.note:"")}<br><br>Signature de l'emprunteur : ____________________________</div>
+   <div style="position:absolute;left:14mm;right:14mm;bottom:8mm;font-size:6.8pt;color:#666;text-align:center;line-height:1.4">${PIED_DOS}</div>
+  </div></div>`;
+  return p1+p2;}
+async function lContratPdf(P,vierge,btn){const lab=btn.textContent;btn.disabled=true;btn.textContent="Création du PDF…";
+  try{const blob=await pdfDe(contratHtml(P,vierge));
+    const nom=vierge?"CONTRAT_PRET_VIERGE.pdf":`CONTRAT_PRET_${(P.immat||"").replace(/[^A-Z0-9]/gi,"")}_${(P.client||"client").split(" ").pop().toUpperCase().replace(/[^A-Z0-9]/g,"")}.pdf`;
+    const file=new File([blob],nom,{type:"application/pdf"}),url=URL.createObjectURL(blob);
+    modal("Contrat prêt",`<p style="margin-top:0"><b>${esc(nom)}</b></p>${navigator.canShare&&navigator.canShare({files:[file]})?`<button class="btn v full" id="mShareC">📤 Partager / imprimer</button><div style="height:8px"></div>`:""}<a class="btn c full" href="${url}" download="${esc(nom)}">Télécharger le PDF</a>`);
+    const sh=$("#mShareC");if(sh)sh.onclick=async()=>{try{await navigator.share({files:[file],title:"Contrat de prêt"});}catch(e){}};
+    if(!vierge&&LCUR){lLog("Contrat de prêt créé");lSched();}
+  }catch(e){toast("PDF impossible : "+(e.message||e));}finally{btn.disabled=false;btn.textContent=lab;}}
+$("#lRegles").onclick=()=>go("pretR");
+$("#lRBack").onclick=()=>go("pret");
+$("#lRContrat").onclick=e=>lContratPdf({},true,e.currentTarget);
+$("#lContrat").onclick=e=>{if(!LCUR)return;if(!LCUR.P.client||!LCUR.P.immat)toast("Pensez à remplir le client et l'immatriculation");lContratPdf(LCUR.P,false,e.currentTarget);};
 
 
 /* ====================================================================
