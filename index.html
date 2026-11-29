@@ -255,6 +255,8 @@ table.tb{width:100%;border-collapse:collapse;font-size:13.5px}
 .st-pret{background:#fff1d3;color:#8a5a00}.st-rendu{background:#dff7da;color:#1d7a12}
 
 /* ---------- Documents A4 (repris du modèle validé) ---------- */
+html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.sheet,.sheet *{-webkit-text-size-adjust:none;text-size-adjust:none}
 .sheet{width:210mm;height:297mm;font-family:Roboto,"Helvetica Neue",Arial,sans-serif;color:#111;font-size:9.5pt;position:relative;background:#fff;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .sheet *{box-sizing:border-box;margin:0;padding:0}
 .sheet .page{position:absolute;inset:0;padding:0 5.5mm 0 6mm}
@@ -295,8 +297,8 @@ table.tb{width:100%;border-collapse:collapse;font-size:13.5px}
 
 /* Ordre de réparation et notification */
 .sheet.dos .titre .t{font-size:20pt}.sheet.dos .bloc{margin-top:5.5mm}
-.sheet.dos .corps{margin-top:6mm;font-size:10pt;line-height:1.55;text-align:justify}.sheet.dos .corps p{margin-bottom:2.6mm}
-.sheet.dos .corps h3{font-size:10.5pt;margin:3mm 0 1.5mm}.sheet.dos .sig{display:flex;justify-content:space-between;margin-top:4mm}
+.sheet.dos .corps{margin-top:4.5mm;font-size:10pt;line-height:1.55;text-align:justify}.sheet.dos .corps p{margin-bottom:2.6mm}
+.sheet.dos .corps h3{font-size:10.5pt;margin:3mm 0 1.5mm}.sheet.dos .sig{display:flex;justify-content:space-between;margin-top:3mm}
 .sheet.dos .sig div{width:48%;border:1.5px solid #222;height:21mm;padding:2mm 2.5mm;font-size:9pt;position:relative}.sheet.dos .sig b{display:block;margin-bottom:1mm}
 .sheet.dos .small{font-size:8.5pt;color:#333}
 .sheet.dos .tampon{position:absolute;right:3mm;top:1mm;height:19.5mm;mix-blend-mode:multiply}
