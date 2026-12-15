@@ -1,6 +1,8 @@
 name: Contrôle des mails (lecture seule)
 
 # Lecture seule de la boîte Yahoo (aucun mail supprimé, déplacé ni marqué comme lu).
+# Le dépôt est PUBLIC (journaux et artefacts aussi) : la liste ne sort que chiffrée, jamais en clair.
+# Pour lancer et lire le résultat : bash controle/lire.sh dossier_de_sortie [jours]
 # Déclenchement manuel uniquement : aucune planification.
 on:
   workflow_dispatch:
@@ -9,10 +11,10 @@ on:
         description: "Nombre de jours à lister"
         type: string
         default: "7"
-      journal:
-        description: "Afficher aussi la liste dans le journal (si l'artefact ne peut pas être téléchargé)"
-        type: boolean
-        default: false
+      certificat:
+        description: "Certificat public (PEM en base64) : la liste est chiffrée pour lui. Utiliser controle/lire.sh"
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -28,10 +30,17 @@ jobs:
           YAHOO_APP_PASSWORD: ${{ secrets.YAHOO_APP_PASSWORD }}
           JOURS: ${{ inputs.jours }}
           SORTIE: mails.json
-          JOURNAL: ${{ inputs.journal }}
-        run: python3 controle/mails.py
+          CERTIFICAT: ${{ inputs.certificat }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$CERTIFICAT" | base64 -d > cert.pem
+          openssl x509 -in cert.pem -noout   # certificat invalide : on s'arrête avant de lire les mails
+          python3 controle/mails.py
+          openssl cms -encrypt -binary -aes256 -in mails.json -outform PEM -out mails.cms cert.pem
+          rm mails.json
+          cat mails.cms
       - uses: actions/upload-artifact@v4
         with:
           name: mails
-          path: mails.json
+          path: mails.cms
           retention-days: 1

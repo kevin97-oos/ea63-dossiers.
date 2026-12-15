@@ -4,7 +4,9 @@ Se connecte en IMAP (imap.mail.yahoo.com:993), ouvre chaque dossier avec EXAMINE
 (lecture seule) et ne lit que les en-têtes et un court extrait avec BODY.PEEK :
 aucun mail n'est supprimé, déplacé ni marqué comme lu.
 
-Écrit mails.json : pour chaque dossier (Envoyés, Boîte de réception, Spam…),
+Ne jamais afficher le contenu des mails ici : le dépôt et ses journaux sont publics.
+
+Écrit mails.json (chiffré ensuite par le workflow) : pour chaque dossier (Envoyés, Boîte de réception, Spam…),
 la liste des mails des JOURS derniers jours (date, de, à, cc, objet, extrait).
 """
 import email, imaplib, json, os, re, sys
@@ -125,11 +127,6 @@ def main():
     M.logout()
     with open(SORTIE, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
-    if os.environ.get("JOURNAL", "").lower() == "true":
-        # Copie dans le journal, une ligne par mail, quand l'artefact n'est pas téléchargeable.
-        for nom, r in out["dossiers"].items():
-            for m in (r if isinstance(r, list) else []):
-                print("MAIL " + json.dumps(dict(dossier=nom, **m), ensure_ascii=False))
 
 
 if __name__ == "__main__":
