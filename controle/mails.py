@@ -9,7 +9,7 @@ Ne jamais afficher le contenu des mails ici : le dépôt et ses journaux sont pu
 Écrit mails.json (chiffré ensuite par le workflow) : pour chaque dossier (Envoyés, Boîte de réception, Spam…),
 la liste des mails des JOURS derniers jours (date, de, à, cc, objet, extrait).
 """
-import email, imaplib, json, os, re, sys
+import email, html as htm, imaplib, json, os, re, sys
 from datetime import datetime, timedelta, timezone
 from email.header import decode_header, make_header
 from email.utils import parsedate_to_datetime
@@ -17,7 +17,7 @@ from email.utils import parsedate_to_datetime
 ADRESSE = os.environ.get("YAHOO_EMAIL", "expertauto63@yahoo.com")  # même adresse que l'envoi SMTP
 JOURS = int(os.environ.get("JOURS", "7") or 7)
 SORTIE = os.environ.get("SORTIE", "mails.json")
-EXTRAIT = 300
+EXTRAIT = 600
 
 
 def dh(v):
@@ -27,6 +27,15 @@ def dh(v):
         return str(make_header(decode_header(v)))
     except Exception:
         return str(v)
+
+
+def nettoie(s):
+    """HTML -> texte : enlève commentaires, styles (même coupés avant la fin) et balises."""
+    s = re.sub(r"(?s)<!--.*?-->", " ", s)
+    s = re.sub(r"(?is)<(style|script|title)\b.*?(</\1>|$)", " ", s)
+    s = re.sub(r"<[^>]*>", " ", s)
+    s = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}|[^{};]*\{[^{}]*\}", " ", s)
+    return htm.unescape(s)
 
 
 def extrait(raw):
@@ -47,12 +56,12 @@ def extrait(raw):
             if ct == "text/plain" and not txt:
                 txt = s
             elif ct == "text/html" and not html:
-                html = re.sub(r"(?is)<(style|script).*?</\1>", " ", s)
-                html = re.sub(r"<[^>]+>", " ", html)
-        s = txt or html
+                html = nettoie(s)
+        s = nettoie(txt) if "<" in txt or "{" in txt else txt
+        s = s if len(s.strip()) > 40 else html or s
     except Exception:
         s = raw.decode("utf-8", "replace")
-    s = re.sub(r"&nbsp;|&#160;", " ", s)
+    s = re.sub(r"&nbsp;|&#160;|[\u034f\u200b-\u200f\u2007\ufeff\u00ad]", " ", s)
     return re.sub(r"\s+", " ", s).strip()[:EXTRAIT]
 
 
@@ -81,7 +90,7 @@ def lire(M, nom, depuis):
     ids = (data[0] or b"").split() if typ == "OK" else []
     res = []
     for i in ids[-300:]:
-        typ, d = M.fetch(i, "(BODY.PEEK[HEADER.FIELDS (DATE FROM TO CC SUBJECT)] BODY.PEEK[TEXT]<0.6000>)")
+        typ, d = M.fetch(i, "(BODY.PEEK[HEADER.FIELDS (DATE FROM TO CC SUBJECT)] BODY.PEEK[TEXT]<0.60000>)")
         if typ != "OK":
             continue
         head, body = b"", b""
