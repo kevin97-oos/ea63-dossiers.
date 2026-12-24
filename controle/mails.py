@@ -79,6 +79,11 @@ def dossiers(M):
         if "\\Noselect" in mm.group("f"):
             continue
         out.append((n, mm.group("f")))
+    if not out:
+        # Yahoo renvoie parfois une liste vide ou dans un autre format : on le signale
+        # (noms de dossiers seulement, aucun contenu de mail) et on lit les dossiers habituels.
+        print(f"LIST : réponse {typ}, {len(data or [])} ligne(s) inexploitable(s) : {[str(x)[:80] for x in (data or [])][:10]}")
+        out = [(n, "") for n in ("INBOX", "Sent", "Bulk", "Draft", "Trash", "Archive")]
     return out
 
 
@@ -130,6 +135,7 @@ def main():
         except Exception as e:
             r = {"erreur": str(e)[:200]}
         if r is None:
+            print(f"{nom} : impossible à ouvrir")
             continue
         out["dossiers"][nom] = r
         print(f"{nom} : {len(r) if isinstance(r, list) else r}")
